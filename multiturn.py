@@ -45,7 +45,7 @@ def main(offload_gb: float = 0):
     import os
     rows = run.remote(offload_gb)
     os.makedirs("results", exist_ok=True)
-    name = "multiturn_offload.csv" if offload_gb > 0 else "multiturn_no_offload.csv"
+    name = f"multiturn_offload_{int(offload_gb)}gb.csv" if offload_gb > 0 else "multiturn_no_offload.csv"
     with open(f"results/{name}", "w") as f:
         f.write("offload_gb,chats,turn,chat_id,ttft_s\n")
         for r in rows:

@@ -110,7 +110,27 @@ python plot_multiturn.py                  # writes results/multiturn.png
 modal run concurrent_load.py                    # no offload
 modal run concurrent_load.py --offload-gb 10    # native CPU offload
 ```
+## Offload buffer size: a cliff, not a slope
 
+16 chats, same multi-turn test, CPU buffer of 2, 4, 6 and 10 GB.
+
+| CPU offload | 16 chats, turns 1-3 TTFT (s) |
+|---:|---:|
+| none | 1.44-1.56 |
+| 2 GB | 1.54-1.60 |
+| 4 GB | 1.46-1.61 |
+| 6 GB | 0.15 |
+| 10 GB | 0.15 |
+
+**Findings**
+- Below about 6 GB there is no benefit at all; at 6 GB the full 10x appears.
+- Why: chats return round-robin, and the cache evicts the least recently
+  used entry, which is always the next chat to return. If the buffer
+  cannot hold the whole working set (16 chats x ~5.5k tokens, about 88k
+  tokens), every lookup misses.
+- Lesson: size the offload buffer to the active working set. Half the
+  buffer gives none of the gain, not half of it.
+  
 ## Roadmap
 
 - [x] vLLM smoke test on Modal (hello_vllm.py)
