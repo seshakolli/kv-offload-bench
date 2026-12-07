@@ -12,6 +12,7 @@ Flags: --offload-gb, --no-offload, --offload-only, --mode, --chats, --turns,
        --backend, --skip-microbench, --gpu-util
 Outputs: results/flex_restore_wait/*.csv (+ *.json, optional trace)
 """
+import os
 import time
 import modal
 
@@ -38,6 +39,13 @@ _SP = ("$(python -c \"import importlib.util,os;"
 OVERLAY = " && ".join(
     [f"SP={_SP}"]
     + [f"curl -fsSL {RAW}/{p} -o $SP/{p[len('vllm/'):]}" for p in PR_FILES]
+    # Drop the wheel's stale bytecode for the overlaid files and recompile with
+    # hash-checked .pyc, so Python can't run merge-base code against PR-head source
+    # (image builds can normalize mtimes, which fools timestamp-based .pyc checks).
+    + [f"rm -f $SP/{os.path.dirname(p[len('vllm/'):])}/__pycache__/"
+       f"{os.path.splitext(os.path.basename(p))[0]}.*.pyc" for p in PR_FILES]
+    + ["python -m compileall -q -f --invalidation-mode checked-hash "
+       + " ".join(f"$SP/{p[len('vllm/'):]}" for p in PR_FILES)]
     + [f"echo {PR_SHA} > $SP/PR69923_SHA"])
 
 image = (
@@ -66,6 +74,11 @@ def _verify_install():
                 bad.append(p)
     if bad:
         raise RuntimeError(f"PR #69923 overlay mismatch: {bad}")
+    # Source on disk is right; also make sure the *loaded bytecode* is the PR's
+    # (SmMetadataCopy only exists at the PR head), not stale merge-base .pyc.
+    import vllm.v1.worker.gpu.buffer_utils as bu
+    if not hasattr(bu, "SmMetadataCopy"):
+        raise RuntimeError("Stale vLLM bytecode: PR #69923 code is not what runs")
     return PR_SHA
 
 
