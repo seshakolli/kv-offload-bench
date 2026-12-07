@@ -293,6 +293,18 @@ def _summarize(cfg, mode, ups, trs, ttft):
 @app.function(gpu="L4", memory=32768, timeout=3600,
               volumes={"/root/.cache/huggingface": hf_cache})
 def run(offload_gb: float, opts: dict):
+    # Re-raise remote errors as plain text: a torch exception can't be unpickled
+    # on a laptop without torch, which hides the real traceback.
+    import traceback
+    try:
+        return _run(offload_gb, opts)
+    except Exception:
+        tb = traceback.format_exc()
+        print("=== REMOTE ERROR ===\n" + tb, flush=True)
+        raise RuntimeError("remote run failed:\n" + tb) from None
+
+
+def _run(offload_gb: float, opts: dict):
     import os, gzip
     os.environ["VLLM_ENABLE_V1_MULTIPROCESSING"] = "0"
     started = time.time()
