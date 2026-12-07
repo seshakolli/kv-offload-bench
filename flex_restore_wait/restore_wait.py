@@ -86,7 +86,7 @@ def _device_info():
     import ctypes, subprocess, torch
     info = {"gpu": torch.cuda.get_device_name(0),
             "capability": "%d.%d" % torch.cuda.get_device_capability(0),
-            "torch": torch.__version__, "torch_cuda": torch.version.cuda}
+            "torch": str(torch.__version__), "torch_cuda": torch.version.cuda}
     try:
         cu = ctypes.CDLL("libcuda.so.1")
         cu.cuInit(0)
@@ -297,11 +297,15 @@ def run(offload_gb: float, opts: dict):
     # on a laptop without torch, which hides the real traceback.
     import traceback
     try:
-        return _run(offload_gb, opts)
+        res = _run(offload_gb, opts)
     except Exception:
         tb = traceback.format_exc()
         print("=== REMOTE ERROR ===\n" + tb, flush=True)
         raise RuntimeError("remote run failed:\n" + tb) from None
+    # Results go back to a laptop without torch/numpy: send plain JSON types only
+    # (e.g. torch.__version__ is a torch.TorchVersion, not a str).
+    import json
+    return json.loads(json.dumps(res, default=lambda o: o.item() if hasattr(o, "item") else str(o)))
 
 
 def _run(offload_gb: float, opts: dict):
