@@ -96,20 +96,6 @@ together, 128 output tokens each.
   overlaps with compute when the GPU is busy.
 - The gain is smaller than the 10x single-request TTFT win, since 16 chats
   still can't all sit on the GPU at once and decode time is unchanged.
-## Reproduce
-
-```
-pip install modal
-modal setup
-modal run baseline.py      # writes results/baseline.csv
-python plot_results.py     # writes results/baseline.png
-modal run sweep.py         # writes results/sweep.csv
-modal run multiturn.py                    # no offload
-modal run multiturn.py --offload-gb 10    # native CPU offload
-python plot_multiturn.py                  # writes results/multiturn.png
-modal run concurrent_load.py                    # no offload
-modal run concurrent_load.py --offload-gb 10    # native CPU offload
-```
 ## Offload buffer size: a cliff, not a slope
 
 16 chats, same multi-turn test, CPU buffer of 2, 4, 6 and 10 GB.
@@ -130,7 +116,21 @@ modal run concurrent_load.py --offload-gb 10    # native CPU offload
   tokens), every lookup misses.
 - Lesson: size the offload buffer to the active working set. Half the
   buffer gives none of the gain, not half of it.
-  
+
+## Reproduce
+
+```
+pip install modal
+modal setup
+modal run baseline.py      # writes results/baseline.csv
+python plot_results.py     # writes results/baseline.png
+modal run sweep.py         # writes results/sweep.csv
+modal run multiturn.py                    # no offload
+modal run multiturn.py --offload-gb 10    # native CPU offload
+python plot_multiturn.py                  # writes results/multiturn.png
+modal run concurrent_load.py                    # no offload
+modal run concurrent_load.py --offload-gb 10    # native CPU offload
+```
 ## Roadmap
 
 - [x] vLLM smoke test on Modal (hello_vllm.py)
@@ -138,5 +138,5 @@ modal run concurrent_load.py --offload-gb 10    # native CPU offload
 - [x] Sweep batch size (1, 8, 32) and prompt length up to 8k
 - [x] Multi-turn reuse with native CPU KV offloading (10x TTFT on returning turns)
 - [x] Offloading overhead under concurrent load
-- [ ] Offload size sweep (smallest buffer that keeps the 10x)
+- [x] Offload size sweep (cliff at ~6 GB for a 16-chat working set)
 - [ ] H100 rerun and full results write-up
