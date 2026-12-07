@@ -28,6 +28,31 @@ Every request starts with a unique ID so the prefix cache never hits.
   from 1.64 s to 0.58 s (about 3x). Keeping that cache around longer, by
   offloading it to CPU memory, is what the next experiments test.
 
+## Sweep: batch size x prompt length
+
+Same setup, batches of 1, 8 and 32 requests at 2k-8k prompt tokens
+(results/sweep.csv).
+
+| Prompt tokens | Batch 1 out tok/s | Batch 8 out tok/s | Batch 32 out tok/s |
+|---:|---:|---:|---:|
+| 2,000 | 16.3 | 80.4 | 110.0 |
+| 4,000 | 15.0 | 57.7 | 64.6 |
+| 6,000 | 13.9 | 43.5 | 44.1 |
+| 8,000 | 12.8 | 28.4 | 33.2 |
+
+**Findings**
+- The L4 tops out at about 2,100 total tok/s (prompt + output). With long
+  prompts, prefill dominates and batching stops helping: at 6k tokens,
+  batch 32 gives the same output rate as batch 8 and takes 4x as long.
+- vLLM reported a GPU KV cache of 64,512 tokens (4.28 GiB), enough for
+  about 7.8 concurrent 8k-token requests. Batch 8 at 8k slightly exceeds
+  that, so requests get preempted and recomputed, which is why it is
+  slower per token than batch 32.
+- Takeaway: with unique prompts the GPU is compute-bound, so offloading
+  will not raise throughput. Its value is avoiding prefill recompute when
+  context comes back (multi-turn chat, agents, shared documents), which
+  is what the next experiments test.
+
 ## Reproduce
 
 ```
@@ -35,12 +60,13 @@ pip install modal
 modal setup
 modal run baseline.py      # writes results/baseline.csv
 python plot_results.py     # writes results/baseline.png
+modal run sweep.py         # writes results/sweep.csv
 ```
 
 ## Roadmap
 
 - [x] vLLM smoke test on Modal (hello_vllm.py)
 - [x] Baseline TTFT and throughput
-- [ ] Sweep batch size (1, 8, 32) and prompt length up to 8k
+- [x] Sweep batch size (1, 8, 32) and prompt length up to 8k
 - [ ] KV-cache offloading to CPU: on vs off, single-turn and multi-turn
 - [ ] H100 rerun and full results write-up
