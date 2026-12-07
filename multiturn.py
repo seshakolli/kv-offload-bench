@@ -10,10 +10,14 @@ CONV_COUNTS = [4, 16]
 CONTEXT = 5000
 TURNS = 4
 
-@app.function(gpu="L4", timeout=1800, volumes={"/root/.cache/huggingface": hf_cache})
-def run():
+@app.function(gpu="L4", memory=32768, timeout=1800,
+              volumes={"/root/.cache/huggingface": hf_cache})
+def run(offload_gb: float):
     from vllm import LLM, SamplingParams
-    llm = LLM(model=MODEL, max_model_len=8192, gpu_memory_utilization=0.90)
+    kw = {}
+    if offload_gb > 0:
+        kw = dict(kv_offloading_size=offload_gb, kv_offloading_backend="native")
+    llm = LLM(model=MODEL, max_model_len=8192, gpu_memory_utilization=0.90, **kw)
     tok = llm.get_tokenizer()
     body = tok.decode(tok.encode("The quick brown fox jumps over the lazy dog. " * 1500)[:CONTEXT])
     user_msg = " Please continue analyzing the document above in more detail." * 8
@@ -30,18 +34,19 @@ def run():
                 llm.generate([hist[c]], sp, use_tqdm=False)
                 ttft = time.perf_counter() - t0
                 hist[c] += "\nAssistant:" + reply
-                rows.append((n, t, c, round(ttft, 3)))
-            turn = [r[3] for r in rows if r[0] == n and r[1] == t]
-            print(f"chats={n} turn={t} mean_ttft={sum(turn)/len(turn):.3f}s", flush=True)
+                rows.append((offload_gb, n, t, c, round(ttft, 3)))
+            turn = [r[4] for r in rows if r[1] == n and r[2] == t]
+            print(f"offload={offload_gb}GB chats={n} turn={t} mean_ttft={sum(turn)/len(turn):.3f}s", flush=True)
     hf_cache.commit()
     return rows
 
 @app.local_entrypoint()
-def main():
+def main(offload_gb: float = 0):
     import os
-    rows = run.remote()
+    rows = run.remote(offload_gb)
     os.makedirs("results", exist_ok=True)
-    with open("results/multiturn_no_offload.csv", "w") as f:
-        f.write("chats,turn,chat_id,ttft_s\n")
+    name = "multiturn_offload.csv" if offload_gb > 0 else "multiturn_no_offload.csv"
+    with open(f"results/{name}", "w") as f:
+        f.write("offload_gb,chats,turn,chat_id,ttft_s\n")
         for r in rows:
             f.write(",".join(map(str, r)) + "\n")
