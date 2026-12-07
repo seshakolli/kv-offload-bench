@@ -97,5 +97,7 @@ python plot_multiturn.py                  # writes results/multiturn.png
 - [x] vLLM smoke test on Modal (hello_vllm.py)
 - [x] Baseline TTFT and throughput
 - [x] Sweep batch size (1, 8, 32) and prompt length up to 8k
-- [x] KV-cache offloading to CPU: on vs off, single-turn and multi-turn
+- [x] Multi-turn reuse with native CPU KV offloading (10x TTFT on returning turns)
+- [ ] Offloading overhead under concurrent load
+- [ ] Offload size sweep (smallest buffer that keeps the 10x)
 - [ ] H100 rerun and full results write-up
