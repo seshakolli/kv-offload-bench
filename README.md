@@ -53,6 +53,32 @@ Same setup, batches of 1, 8 and 32 requests at 2k-8k prompt tokens
   context comes back (multi-turn chat, agents, shared documents), which
   is what the next experiments test.
 
+## Multi-turn reuse with CPU offloading
+
+Chats with a 5k-token document as context, 4 turns each, visited
+round-robin (like users returning to a server). One request at a time,
+TTFT measured per turn. Native vLLM CPU offloading:
+`kv_offloading_size=10, kv_offloading_backend="native"`.
+
+| Setup | Turn 0 TTFT (s) | Turns 1-3 TTFT (s) |
+|---|---:|---:|
+| 4 chats, no offload (fits on GPU) | 1.31 | 0.12 |
+| 16 chats, no offload (cache evicted) | 1.33 | 1.44-1.56 |
+| 16 chats, CPU offload 10 GB | 1.45 | 0.15 |
+
+![Multi-turn TTFT](results/multiturn.png)
+
+**Findings**
+- 16 chats need about 7 GB of KV cache, more than the L4's 4.28 GiB, so
+  without offloading every returning turn pays full prefill again.
+- With CPU offloading, returning turns drop from about 1.5 s to 0.15 s
+  (about 10x), within about 30 ms of the all-on-GPU case. Copying the
+  cache back over PCIe is far cheaper than recomputing it.
+- The cost: the first (cold) turn is about 10% slower (1.45 s vs 1.33 s)
+  while vLLM also writes the cache out to CPU memory.
+- Caveats: synthetic prompts and one request at a time. Overhead under
+  concurrent load is the next experiment.
+
 ## Reproduce
 
 ```
@@ -61,6 +87,9 @@ modal setup
 modal run baseline.py      # writes results/baseline.csv
 python plot_results.py     # writes results/baseline.png
 modal run sweep.py         # writes results/sweep.csv
+modal run multiturn.py                    # no offload
+modal run multiturn.py --offload-gb 10    # native CPU offload
+python plot_multiturn.py                  # writes results/multiturn.png
 ```
 
 ## Roadmap
@@ -68,5 +97,5 @@ modal run sweep.py         # writes results/sweep.csv
 - [x] vLLM smoke test on Modal (hello_vllm.py)
 - [x] Baseline TTFT and throughput
 - [x] Sweep batch size (1, 8, 32) and prompt length up to 8k
-- [ ] KV-cache offloading to CPU: on vs off, single-turn and multi-turn
+- [x] KV-cache offloading to CPU: on vs off, single-turn and multi-turn
 - [ ] H100 rerun and full results write-up
