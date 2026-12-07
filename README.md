@@ -78,7 +78,24 @@ TTFT measured per turn. Native vLLM CPU offloading:
   while vLLM also writes the cache out to CPU memory.
 - Caveats: synthetic prompts and one request at a time. Overhead under
   concurrent load is the next experiment.
+## Concurrent load: 16 chats at once
 
+Same 16 chats (5k-token context), but each turn sends all 16 requests
+together, 128 output tokens each.
+
+| Setup | Turn 0 (s) | Turns 1-3 (s) | Turns 1-3 output tok/s |
+|---|---:|---:|---:|
+| No offload | 38.7 | 40.6-42.3 | 48-51 |
+| CPU offload 10 GB | 38.8 | 19.2-19.5 | 105-107 |
+
+**Findings**
+- Under load, offloading roughly doubles throughput on returning turns
+  (about 2.2x), because cached history comes back from CPU instead of
+  being recomputed.
+- No measurable cost on the cold turn (38.8 s vs 38.7 s): the copy to CPU
+  overlaps with compute when the GPU is busy.
+- The gain is smaller than the 10x single-request TTFT win, since 16 chats
+  still can't all sit on the GPU at once and decode time is unchanged.
 ## Reproduce
 
 ```
@@ -90,6 +107,8 @@ modal run sweep.py         # writes results/sweep.csv
 modal run multiturn.py                    # no offload
 modal run multiturn.py --offload-gb 10    # native CPU offload
 python plot_multiturn.py                  # writes results/multiturn.png
+modal run concurrent_load.py                    # no offload
+modal run concurrent_load.py --offload-gb 10    # native CPU offload
 ```
 
 ## Roadmap
@@ -98,6 +117,6 @@ python plot_multiturn.py                  # writes results/multiturn.png
 - [x] Baseline TTFT and throughput
 - [x] Sweep batch size (1, 8, 32) and prompt length up to 8k
 - [x] Multi-turn reuse with native CPU KV offloading (10x TTFT on returning turns)
-- [ ] Offloading overhead under concurrent load
+- [x] Offloading overhead under concurrent load
 - [ ] Offload size sweep (smallest buffer that keeps the 10x)
 - [ ] H100 rerun and full results write-up
