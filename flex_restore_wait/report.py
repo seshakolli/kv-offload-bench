@@ -5,10 +5,17 @@ device_<config>.json (summary.csv is overwritten by each run, so it is not used)
 Standard library only.
 
     python flex_restore_wait/report.py
+
+Writes results/flex_restore_wait/REPORT.md (and prints the same text).
 """
 import csv, glob, json, os
 
 OUT = os.path.join("results", "flex_restore_wait")
+LINES = []
+
+
+def out(*a):
+    LINES.append(" ".join(str(x) for x in a))
 
 
 def pct(xs, q):
@@ -43,7 +50,7 @@ configs = sorted({os.path.basename(p)[len("uploads_"):-4]
 if not configs:
     raise SystemExit(f"no results found under {OUT}; run this from the repo root")
 
-print("=== restore_wait report ===")
+out("=== restore_wait report ===")
 for c in configs:
     dev = {}
     dp = os.path.join(OUT, f"device_{c}.json")
@@ -52,16 +59,17 @@ for c in configs:
             dev = json.load(fh)
     ups, trs, tts = (rows(os.path.join(OUT, f"{k}_{c}.csv"))
                      for k in ("uploads", "transfers", "ttft"))
-    print(f"\n## {c}")
+    out("")
+    out(f"## {c}")
     keep = {k: v for k, v in dev.items() if k != "microbench"}
-    print("device:", json.dumps(keep, separators=(",", ":")))
+    out("device:", json.dumps(keep, separators=(",", ":")))
     if "microbench" in dev:
-        print("microbench:", json.dumps(dev["microbench"], separators=(",", ":")))
+        out("microbench:", json.dumps(dev["microbench"], separators=(",", ":")))
     paths = {}
     for t in trs:
         key = f"{t.get('direction')}:{t.get('path')}"
         paths[key] = paths.get(key, 0) + 1
-    print("transfer paths:", paths or "none")
+    out("transfer paths:", paths or "none")
     for mode in sorted({u["mode"] for u in ups} | {t["mode"] for t in tts}):
         u = [r for r in ups if r["mode"] == mode]
         w = [num(r, "wait_ms") for r in u if num(r, "wait_ms") is not None]
@@ -73,12 +81,20 @@ for c in configs:
         t0 = [num(r, "ttft_s") for r in tts if r["mode"] == mode and r["turn"] == "0"]
         tl = [num(r, "ttft_s") for r in tts if r["mode"] == mode and r["turn"] != "0"]
         tl = [x for x in tl if x is not None]
-        print(f"[{mode}] uploads={len(w)} with_restore_inflight={len(wi)}"
+        out(f"[{mode}] uploads={len(w)} with_restore_inflight={len(wi)}"
               f" ({f(len(wi) / len(w) if w else None, 3)})")
-        print(f"  wait_ms all p50/p99/max={f(pct(w, 50))}/{f(pct(w, 99))}/{f(max(w) if w else None)}"
+        out(f"  wait_ms all p50/p99/max={f(pct(w, 50))}/{f(pct(w, 99))}/{f(max(w) if w else None)}"
               f" | inflight p50/p99/max={f(pct(wi, 50))}/{f(pct(wi, 99))}/{f(max(wi) if wi else None)}"
               f" | >0.12ms={sum(x > 0.12 for x in w)} >1ms={sum(x > 1 for x in w)}")
-        print(f"  restores={len(rs)} GiB={rb / 2**30:.3f} dur_ms p50/max={f(pct(rd, 50), 2)}/{f(max(rd) if rd else None, 2)}")
-        print(f"  ttft_s turn0 mean={f(sum(t0) / len(t0) if t0 else None, 3)}"
+        out(f"  restores={len(rs)} GiB={rb / 2**30:.3f} dur_ms p50/max={f(pct(rd, 50), 2)}/{f(max(rd) if rd else None, 2)}")
+        out(f"  ttft_s turn0 mean={f(sum(t0) / len(t0) if t0 else None, 3)}"
               f" later mean/p50/p99={f(sum(tl) / len(tl) if tl else None, 3)}/{f(pct(tl, 50), 3)}/{f(pct(tl, 99), 3)}")
-print("\n=== end ===")
+out("")
+out("=== end ===")
+
+text = "```\n" + "\n".join(LINES) + "\n```\n"
+md = os.path.join(OUT, "REPORT.md")
+with open(md, "w", encoding="utf-8") as fh:
+    fh.write(text)
+print(text)
+print(f"saved to {md}")
