@@ -6,7 +6,7 @@ Standard library only.
 
     python flex_restore_wait/report.py
 
-Writes results/flex_restore_wait/REPORT.md (and prints the same text).
+Writes results/flex_restore_wait/REPORT.md.
 """
 import csv, glob, json, os
 
@@ -96,5 +96,4 @@ text = "```\n" + "\n".join(LINES) + "\n```\n"
 md = os.path.join(OUT, "REPORT.md")
 with open(md, "w", encoding="utf-8") as fh:
     fh.write(text)
-print(text)
 print(f"saved to {md}")
