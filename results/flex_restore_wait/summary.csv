@@ -1,0 +1,3 @@
+config,mode,n_uploads,n_restore_inflight,frac_restore_inflight,wait_p50_ms,wait_p99_ms,wait_max_ms,inflight_wait_p50_ms,inflight_wait_p99_ms,no_inflight_wait_p50_ms,no_inflight_wait_p99_ms,n_wait_gt_0.12ms,n_wait_gt_1.0ms,n_restores,restore_GiB,restore_dur_p50_ms,restore_dur_max_ms,n_stores,ttft_turn0_mean_s,ttft_later_mean_s,ttft_later_p50_s,ttft_later_p99_s
+offload_10gb_dma,sequential,64,0,0.0,0.0508,0.0858,0.0889,,,0.0508,0.0858,0,0,48,13.453,29.3984,38.848,64,1.9714,0.252,0.2102,1.2715
+offload_10gb_dma,concurrent,24,10,0.4167,0.0469,0.0625,0.0625,0.0547,0.0625,0.0156,0.0615,0,0,48,13.453,28.2422,33.234,73,18.5599,1.7187,1.7853,2.5147

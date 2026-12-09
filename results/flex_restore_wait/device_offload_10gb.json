@@ -1,0 +1,50 @@
+{
+  "gpu": "NVIDIA L4",
+  "capability": "8.9",
+  "torch": "2.14.0+cu132",
+  "torch_cuda": "13.2",
+  "async_engine_count": 2,
+  "nvidia_smi": {
+    "name": "NVIDIA L4",
+    "driver_version": "620.70.06",
+    "pcie.link.gen.max": "3",
+    "pcie.link.gen.current": "1",
+    "pcie.link.width.max": "16",
+    "pcie.link.width.current": "16"
+  },
+  "pr_sha": "3b43165ad6f28c6a7d8a724be0eed5d4c4d7fc15",
+  "microbench": {
+    "h2d_GBps": 12.32,
+    "d2h_GBps": 13.14,
+    "forced_none_p50_ms": 0.0296,
+    "forced_none_max_ms": 2.6411,
+    "forced_none_hits_gt_1ms": 1,
+    "forced_h2d_p50_ms": 0.0937,
+    "forced_h2d_max_ms": 0.1126,
+    "forced_h2d_hits_gt_1ms": 0,
+    "forced_d2h_p50_ms": 0.0983,
+    "forced_d2h_max_ms": 0.1556,
+    "forced_d2h_hits_gt_1ms": 0
+  },
+  "vllm_version": "0.35.0rc1.dev40+g5825389b3",
+  "swap_paths": [
+    "d2h_store=dma_copy_engine",
+    "dma_copy_engine",
+    "h2d_restore=dma_copy_engine"
+  ],
+  "opts": {
+    "mode": "both",
+    "chats": 16,
+    "turns": 4,
+    "context": 5000,
+    "chunk": 0,
+    "sync_load_mb": 0.0,
+    "force_dma": false,
+    "profile": false,
+    "backend": "FLEX_ATTENTION",
+    "skip_microbench": false,
+    "gpu_util": 0.9
+  },
+  "offload_gb": 10.0,
+  "gpu_seconds": 246.0
+}
