@@ -1,0 +1,25 @@
+{
+  "kind": "multiturn",
+  "model": "Qwen/Qwen2.5-32B-Instruct",
+  "offload_gb": 16.0,
+  "gpu_util": 0.9,
+  "chats": [
+    4,
+    16
+  ],
+  "nvidia_smi": {
+    "name": "NVIDIA H100 80GB HBM3",
+    "memory.total": "81559 MiB",
+    "driver_version": "620.70.10",
+    "pcie.link.gen.max": "5",
+    "pcie.link.gen.current": "5",
+    "pcie.link.width.max": "16",
+    "pcie.link.width.current": "16"
+  },
+  "vllm": "0.34.0",
+  "torch": "2.14.0+cu130",
+  "num_gpu_blocks": 272,
+  "block_size": 64,
+  "gpu_kv_cache_tokens": 17408,
+  "gpu_seconds": 185.8
+}
